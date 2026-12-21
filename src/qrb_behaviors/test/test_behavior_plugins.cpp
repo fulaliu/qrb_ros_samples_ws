@@ -19,13 +19,14 @@ TEST(BehaviorTests, test_load_behavior_plugins)
 
   BT::BehaviorTreeFactory factory;
   {
-    auto plugin_instance = class_loader.createUniqueInstance("qrb_yolo_behavior::QrbYoloBehaviorBehaviorsLoader");
+    auto plugin_instance = class_loader.createUniqueInstance("qrb_behaviors::QrbBehaviorsLoader");
     ASSERT_NO_THROW(plugin_instance->registerBehaviors(factory, shared_resources));
   }
 
   // Test that ClassLoader is able to find and instantiate each behavior using the package's plugin description info.
   EXPECT_NO_THROW(
-    (void)factory.instantiateTreeNode("test_behavior_name", "QrbYoloBehavior", BT::NodeConfiguration()));
+    (void)factory.instantiateTreeNode("test_behavior_name", "GetDetections2DFromQrbYolo", BT::NodeConfiguration());
+    (void)factory.instantiateTreeNode("test_behavior_name", "GetTargetPersonFromQrbReid", BT::NodeConfiguration()));
 }
 
 int main(int argc, char** argv)

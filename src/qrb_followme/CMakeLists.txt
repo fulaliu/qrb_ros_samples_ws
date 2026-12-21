@@ -12,13 +12,22 @@ find_package(ament_cmake REQUIRED)
 # Install MoveIt Pro application resources
 #
 
+# Install application resources.
 install(
   DIRECTORY
     config
-    description
     launch
     objectives
   DESTINATION share/${PROJECT_NAME}
+)
+
+# Install description resources except the two shared XML files.
+# These files are linked from qrb_remote_assistant_sim below.
+install(
+  DIRECTORY description/
+  DESTINATION share/${PROJECT_NAME}/description
+  PATTERN "office_walls.xml" EXCLUDE
+  PATTERN "office_furniture.xml" EXCLUDE
 )
 
 #
