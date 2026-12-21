@@ -94,7 +94,8 @@ ARG USERNAME
 ARG USER_WS=/home/${USERNAME}/user_ws
 ENV USER_WS=${USER_WS}
 
-# Install any additional packages for development work
+# Install additional packages for development work.
+# software-properties-common provides add-apt-repository.
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -104,8 +105,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         gdb \
         nano \
         tmux \
+        software-properties-common
 
-# Install Qualcomm packages only on ARM64
+# Install Qualcomm packages only on ARM64.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
