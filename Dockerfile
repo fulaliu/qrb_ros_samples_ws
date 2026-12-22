@@ -74,12 +74,23 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 # Set up colcon defaults for the new user
 USER ${USERNAME}
-RUN colcon mixin add default \
-    https://raw.githubusercontent.com/colcon/colcon-mixin-repository/master/index.yaml && \
-    colcon mixin update && \
-    colcon metadata add default \
-    https://raw.githubusercontent.com/colcon/colcon-metadata-repository/master/index.yaml && \
-    colcon metadata update
+RUN set -eu; \
+    colcon mixin add default https://raw.githubusercontent.com/colcon/colcon-mixin-repository/master/index.yaml; \
+    colcon metadata add default https://raw.githubusercontent.com/colcon/colcon-metadata-repository/master/index.yaml; \
+    retry() { \
+        attempt=1; \
+        while ! "$@"; do \
+            if [ "$attempt" -ge 10 ]; then \
+                echo "ERROR: Failed after ${attempt} attempts: $*" >&2; \
+                return 1; \
+            fi; \
+            echo "WARNING: Attempt ${attempt} failed, retrying in 5s: $*" >&2; \
+            attempt=$((attempt + 1)); \
+            sleep 5; \
+        done; \
+    }; \
+    retry colcon mixin update; \
+    retry colcon metadata update
 COPY colcon-defaults.yaml /home/${USERNAME}/.colcon/defaults.yaml
 
 # hadolint ignore=DL3002
