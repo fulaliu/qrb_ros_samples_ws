@@ -59,6 +59,30 @@ RUN usermod -aG dialout,video ${USERNAME}
 RUN groupadd realtime && \
     usermod -a -G realtime ${USERNAME}
 
+# Install Qualcomm packages only on ARM64.
+# This lives in the base stage so that every target (user-overlay used by the
+# runtime/drivers services, and user-overlay-dev used by the dev service)
+# inherits these packages.
+# software-properties-common provides add-apt-repository.
+# hadolint ignore=DL3008
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
+        echo "ARM64 detected: Installing Qualcomm packages..."; \
+        apt-get update && \
+        apt-get install -y --no-install-recommends software-properties-common && \
+        add-apt-repository -y ppa:ubuntu-qcom-iot/qcom-ppa && \
+        add-apt-repository -y ppa:ubuntu-qcom-iot/qirp && \
+        apt-get update && \
+        apt-get install -y --no-install-recommends \
+            ros-jazzy-sample-object-detection \
+            ros-jazzy-qrb-ros-cv-tensor-common-process \
+            ros-jazzy-qrb-ros-yolo-process \
+            qnn-tools; \
+    else \
+        echo "Non-ARM64 architecture: Skipping Qualcomm packages."; \
+    fi
+
 # Install additional dependencies
 # You can also add any necessary apt-get install, pip install, etc. commands at this point.
 # NOTE: The /opt/overlay_ws folder contains MoveIt Pro binary packages and the source file.
@@ -106,7 +130,6 @@ ARG USER_WS=/home/${USERNAME}/user_ws
 ENV USER_WS=${USER_WS}
 
 # Install additional packages for development work.
-# software-properties-common provides add-apt-repository.
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -116,25 +139,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         gdb \
         nano \
         tmux \
-        software-properties-common
-
-# Install Qualcomm packages only on ARM64.
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    if [ "$(dpkg --print-architecture)" = "arm64" ]; then \
-        echo "ARM64 detected: Installing Qualcomm packages..."; \
-        add-apt-repository -y ppa:ubuntu-qcom-iot/qcom-ppa && \
-        add-apt-repository -y ppa:ubuntu-qcom-iot/qirp && \
-        apt-get update && \
-        apt-get install -y --no-install-recommends \
-            ros-jazzy-sample-object-detection \
-            ros-jazzy-qrb-ros-cv-tensor-common-process \
-            ros-jazzy-qrb-ros-yolo-process \
-            wget \
-            qnn-tools; \
-    else \
-        echo "Non-ARM64 architecture: Skipping Qualcomm packages."; \
-    fi
+        software-properties-common \
+        wget \
+        unzip
 
 # Set up the user's .bashrc file and shell.
 CMD ["/usr/bin/bash"]
