@@ -112,15 +112,6 @@ install(
 )
 
 #
-# Install MoveIt Pro project resources.
-#
-install(
-  DIRECTORY
-    waypoints
-  DESTINATION share/${PROJECT_NAME}
-)
-
-#
 # Install package-level files.
 #
 install(

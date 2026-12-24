@@ -2,7 +2,7 @@
 
 The `ComputeFollowVelocity` Behavior in this package converts a Re-ID-selected 2D target, aligned depth image, and camera intrinsics into a base velocity command. It computes median target depth and horizontal bearing, applies linear/angular PID control, and publishes `geometry_msgs/msg/TwistStamped` on `/cmd_vel`.
 
-The default maximum linear speed is 3 m/s. See `src/qrb_followme/objectives/follow_me.xml` for the example Behavior Tree wiring and port values.
+The default maximum linear speed is 0.8 m/s. See `src/qrb_followme/objectives/follow_me.xml` for the example Behavior Tree wiring and port values.
 
 ## Build
 

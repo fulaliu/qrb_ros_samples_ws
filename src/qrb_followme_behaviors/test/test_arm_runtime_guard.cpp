@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include "arm_runtime_guard.hpp"
 
 TEST(ArmRuntimeGuard, AcceptsArmMachineNames) {
   EXPECT_TRUE(qrb_followme_behaviors::detail::isArmMachine("aarch64"));
