@@ -13,9 +13,23 @@
   <depend>rclcpp</depend>
   <depend>sensor_msgs</depend>
   <depend>vision_msgs</depend>
+  <exec_depend>qrb_remote_assistant_sim</exec_depend>
+    <!-- MoveIt Pro runtime -->
+  <exec_depend>moveit_studio_agent</exec_depend>
+  <exec_depend>moveit_pro_objectives</exec_depend>
+
+  <!-- Behavior plugins loaded in config.yaml -->
+  <exec_depend>lunar_sim_behaviors</exec_depend>
   <exec_depend>qrb_behaviors</exec_depend>
   <exec_depend>qrb_followme_behaviors</exec_depend>
-  <exec_depend>qrb_remote_assistant_sim</exec_depend>
+
+  <!-- Simulation -->
+  <exec_depend>picknik_mujoco_ros</exec_depend>
+  <exec_depend>qrb_amr_nav_sim</exec_depend>
+
+  <!-- ros2_control controllers -->
+  <exec_depend>diff_drive_controller</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <export><build_type>ament_cmake</build_type></export>
 </package>

@@ -32,7 +32,7 @@
         type="mesh"
         mesh="FollowMeVisitorMesh"
         material="FollowMeVisitorMaterial"
-        pos="0 0 0.08"
+        pos="0 0 0"
         contype="0"
         conaffinity="0"
         group="1" />

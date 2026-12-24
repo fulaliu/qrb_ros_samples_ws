@@ -18,7 +18,7 @@ def generate_launch_description():
     default_label_file = "/opt/coco8.yaml"
     default_model_path = "/opt/model/yolov8_det_qcs9075.bin"
     default_nms_iou_thres = "0.5"
-    default_nms_score_thres = "0.7"
+    default_nms_score_thres = "0.5"
     default_target_res = "640x640"
     default_tensor_fmt = "nhwc"
     default_normalize = "True"
