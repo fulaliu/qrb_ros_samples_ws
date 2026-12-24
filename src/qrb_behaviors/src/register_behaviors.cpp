@@ -3,7 +3,7 @@
 #include <moveit_pro_behavior_interface/shared_resources_node_loader.hpp>
 
 #include <qrb_behaviors/get_detections_2d_from_qrb_yolo.hpp>
-#include <qrb_behaviors/get_target_peopson_from_qrb_reid.hpp>
+#include <qrb_behaviors/get_target_person_from_qrb_reid.hpp>
 
 #include <pluginlib/class_list_macros.hpp>
 
@@ -16,7 +16,7 @@ public:
     [[maybe_unused]] const std::shared_ptr<moveit_pro::behaviors::BehaviorContext>& shared_resources) override
   {
     moveit_pro::behaviors::registerBehavior<get_detections_2d_from_qrb_yolo::GetDetections2DFromQrbYolo>(factory, "GetDetections2DFromQrbYolo", shared_resources);
-    moveit_pro::behaviors::registerBehavior<get_target_peopson_from_qrb_reid::GetTargetPersonFromQrbReid>(factory, "GetTargetPersonFromQrbReid", shared_resources);
+    moveit_pro::behaviors::registerBehavior<get_target_person_from_qrb_reid::GetTargetPersonFromQrbReid>(factory, "GetTargetPersonFromQrbReid", shared_resources);
     
   }
 };

@@ -29,7 +29,7 @@ add_library(
   qrb_behaviors
   SHARED
   src/get_detections_2d_from_qrb_yolo.cpp
-  src/get_target_peopson_from_qrb_reid.cpp
+  src/get_target_person_from_qrb_reid.cpp
   src/register_behaviors.cpp
 )
 

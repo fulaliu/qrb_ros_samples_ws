@@ -1,6 +1,4 @@
-#include <qrb_behaviors/get_target_peopson_from_qrb_reid.hpp>
-
-#include "arm_runtime_guard.hpp"
+#include <qrb_behaviors/get_target_person_from_qrb_reid.hpp>
 
 #include <cv_bridge/cv_bridge.hpp>
 
@@ -19,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace get_target_peopson_from_qrb_reid
+namespace get_target_person_from_qrb_reid
 {
 namespace
 {
@@ -31,6 +29,9 @@ constexpr char kMatchThresholdPort[] = "match_threshold";
 constexpr char kTemplateUpdateThresholdPort[] =
   "template_update_threshold";
 constexpr char kTimeoutPort[] = "timeout_sec";
+
+constexpr char kExtractService[] = "/extract_feature";
+constexpr char kSimilarityService[] = "/compute_similarity";
 
 constexpr int kMinimumCropWidth = 16;
 constexpr int kMinimumCropHeight = 32;
@@ -78,18 +79,19 @@ GetTargetPersonFromQrbReid::GetTargetPersonFromQrbReid(
   extract_client_ =
     node_->create_client<
       qrb_ros_people_reid_msgs::srv::ExtractFeature>(
-      "/extract_feature");
+      kExtractService);
 
   similarity_client_ =
     node_->create_client<
       qrb_ros_people_reid_msgs::srv::ComputeSimilarity>(
-      "/compute_similarity");
+      kSimilarityService);
 
   RCLCPP_INFO(
     node_->get_logger(),
     "GetTargetPersonFromQrbReid initialized. "
-    "extract_service='/extract_feature', "
-    "similarity_service='/compute_similarity'");
+    "extract_service='%s', similarity_service='%s'",
+    kExtractService,
+    kSimilarityService);
 }
 
 BT::PortsList GetTargetPersonFromQrbReid::providedPorts()
@@ -146,10 +148,17 @@ BT::PortsList GetTargetPersonFromQrbReid::providedPorts()
 
 BT::NodeStatus GetTargetPersonFromQrbReid::onStart()
 {
-  qrb_behaviors::detail::requireArmRuntime(
-    node_ ? node_->get_logger() : rclcpp::get_logger("qrb_behaviors"));
-
   resetRunState();
+
+#if !defined(__aarch64__)
+  // The QRB Re-ID runtime is only available on Qualcomm ARM64 devices.
+  // Fail this Behavior with a message instead of terminating the process,
+  // so the Simulator and other Behaviors keep running on x86.
+  return finishNoMatch(
+    "GetTargetPersonFromQrbReid requires the QRB People Re-ID runtime "
+    "on a Qualcomm ARM64 device (for example IQ9); it is not supported "
+    "on this architecture.");
+#endif
 
   const auto image_input =
     getInput<sensor_msgs::msg::Image>(kImagePort);
@@ -189,7 +198,7 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onStart()
 
   match_threshold_ =
     getInput<double>(kMatchThresholdPort)
-      .value_or(0.35);
+      .value_or(0.7);
 
   template_update_threshold_ =
     getInput<double>(kTemplateUpdateThresholdPort)
@@ -272,13 +281,14 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onStart()
   if (!extract_client_)
   {
     return finishNoMatch(
-      "/extract_feature client is null");
+      std::string(kExtractService) + " client is null");
   }
 
   if (!extract_client_->service_is_ready())
   {
     return finishNoMatch(
-      "/extract_feature service is not ready");
+      std::string("Re-ID service '") + kExtractService +
+      "' is not available. Check that the QRB People Re-ID node is running.");
   }
 
   if (!reference_feature_.empty())
@@ -286,13 +296,14 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onStart()
     if (!similarity_client_)
     {
       return finishNoMatch(
-        "/compute_similarity client is null");
+        std::string(kSimilarityService) + " client is null");
     }
 
     if (!similarity_client_->service_is_ready())
     {
       return finishNoMatch(
-        "/compute_similarity service is not ready");
+        std::string("Re-ID service '") + kSimilarityService +
+        "' is not available. Check that the QRB People Re-ID node is running.");
     }
   }
 
@@ -334,10 +345,18 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
 
   if (timedOut())
   {
+    const char* pending_service =
+      state_ == State::WAIT_EXTRACT
+        ? kExtractService
+        : kSimilarityService;
+
     return finishNoMatch(
-      "People Re-ID service call timed out after " +
+      std::string("Re-ID service '") + pending_service +
+      "' did not respond within " +
       std::to_string(timeout_sec_) +
-      " seconds");
+      " s (candidate " +
+      std::to_string(active_candidate_index_) +
+      ")");
   }
 
   if (state_ == State::WAIT_EXTRACT)
@@ -364,8 +383,9 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
       {
         RCLCPP_ERROR(
           node_->get_logger(),
-          "Exception while receiving /extract_feature response "
+          "Exception while receiving %s response "
           "for candidate %zu: %s",
+          kExtractService,
           active_candidate_index_,
           ex.what());
 
@@ -400,7 +420,8 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
         return beginNextCandidate()
           ? BT::NodeStatus::RUNNING
           : finishNoMatch(
-              "No candidate feature could be extracted");
+              "No candidate feature could be extracted; last error: " +
+              response->message);
       }
 
       if (!isValidFeature(response->feature))
@@ -448,7 +469,7 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
 
         setOutput(
           "matched",
-      true);
+          true);
 
         setOutput(
           "target_detection",
@@ -475,13 +496,14 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
       if (!similarity_client_)
       {
         return finishNoMatch(
-          "/compute_similarity client is null");
+          std::string(kSimilarityService) + " client is null");
       }
 
       if (!similarity_client_->service_is_ready())
       {
         return finishNoMatch(
-          "/compute_similarity service is not ready");
+          std::string("Re-ID service '") + kSimilarityService +
+          "' is not available. Check that the QRB People Re-ID node is running.");
       }
 
       auto request =
@@ -494,8 +516,9 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
 
       RCLCPP_INFO(
         node_->get_logger(),
-        "Calling /compute_similarity for candidate %zu: "
+        "Calling %s for candidate %zu: "
         "reference_size=%zu, candidate_size=%zu",
+        kSimilarityService,
         active_candidate_index_,
         request->feature1.size(),
         request->feature2.size());
@@ -510,8 +533,8 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
       {
         RCLCPP_ERROR(
           node_->get_logger(),
-          "Failed to call /compute_similarity for "
-          "candidate %zu: %s",
+          "Failed to call %s for candidate %zu: %s",
+          kSimilarityService,
           active_candidate_index_,
           ex.what());
 
@@ -554,9 +577,9 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
       {
         RCLCPP_ERROR(
           node_->get_logger(),
-          "Exception while receiving "
-          "/compute_similarity response "
+          "Exception while receiving %s response "
           "for candidate %zu: %s",
+          kSimilarityService,
           active_candidate_index_,
           ex.what());
 
@@ -611,10 +634,21 @@ BT::NodeStatus GetTargetPersonFromQrbReid::onRunning()
         "similarity_score",
         best_score_);
 
+      if (!std::isfinite(best_score_))
+      {
+        return finishNoMatch(
+          "No candidate returned a valid Re-ID distance from " +
+          std::string(kSimilarityService));
+      }
+
       if (!matched)
       {
         return finishNoMatch(
-          "No detection passed the Re-ID match threshold");
+          "No detection passed the Re-ID match threshold: "
+          "best distance=" +
+          std::to_string(best_score_) +
+          ", match_threshold=" +
+          std::to_string(match_threshold_));
       }
 
       if (best_index_ >= detections_.detections.size())
@@ -719,9 +753,10 @@ bool GetTargetPersonFromQrbReid::beginNextCandidate()
 
       RCLCPP_INFO(
         node_->get_logger(),
-        "Calling /extract_feature for candidate %zu: "
+        "Calling %s for candidate %zu: "
         "width=%u, height=%u, encoding='%s', "
         "step=%u, data_size=%zu",
+        kExtractService,
         active_candidate_index_,
         cropped_image.width,
         cropped_image.height,
@@ -1027,39 +1062,23 @@ bool GetTargetPersonFromQrbReid::timedOut() const
     request_start_).count() > timeout_sec_;
 }
 
-BT::NodeStatus GetTargetPersonFromQrbReid::finishNoMatch(
-  const std::string& reason)
+BT::NodeStatus GetTargetPersonFromQrbReid::finishNoMatch(const std::string & reason)
 {
-  setOutput(
-    "matched",
-    false);
+  setOutput("matched", false);
+  setOutput("message", reason);
+  // Avoid leaving the previous successful score or feature visible after this run fails.
+  setOutput("similarity_score", std::numeric_limits<float>::infinity());
+  setOutput("current_feature", std::vector<float>{});
 
-  setOutput(
-    "message",
-    reason);
-
-  /*
-   * Avoid leaving the previous successful score or feature
-   * visible after this run fails.
-   */
-  setOutput(
-    "similarity_score",
-    std::numeric_limits<float>::infinity());
-
-  setOutput(
-    "current_feature",
-    std::vector<float>{});
-
-  if (node_)
+  // Surface the failure in the MoveIt Pro Desktop App, not only in the log.
+  if (shared_resources_ && shared_resources_->logger)
   {
-    RCLCPP_WARN(
-      node_->get_logger(),
-      "GetTargetPersonFromQrbReid failed: %s",
-      reason.c_str());
+    shared_resources_->logger->publishFailureMessage(name(), reason);
   }
 
-  resetRunState();
+  RCLCPP_WARN(node_->get_logger(), "GetTargetPersonFromQrbReid failed: %s", reason.c_str());
 
+  resetRunState();
   return BT::NodeStatus::FAILURE;
 }
 
@@ -1079,4 +1098,4 @@ void GetTargetPersonFromQrbReid::resetRunState()
   candidate_feature_.clear();
 }
 
-}  // namespace qrb_people_reid
+}  // namespace get_target_person_from_qrb_reid

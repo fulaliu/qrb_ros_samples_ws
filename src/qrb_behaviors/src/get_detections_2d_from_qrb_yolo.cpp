@@ -1,7 +1,5 @@
 #include <qrb_behaviors/get_detections_2d_from_qrb_yolo.hpp>
 
-#include "arm_runtime_guard.hpp"
-
 #include <functional>
 #include <mutex>
 #include <string>
@@ -45,8 +43,7 @@ GetDetections2DFromQrbYolo::GetDetections2DFromQrbYolo(
   image_pub_ =
     node_->create_publisher<sensor_msgs::msg::Image>(
       image_topic,
-      rclcpp::QoS(rclcpp::KeepLast(10)).reliable());  
-  //    rclcpp::SensorDataQoS());
+      rclcpp::QoS(rclcpp::KeepLast(10)).reliable());
 
   result_sub_ =
     node_->create_subscription<
@@ -115,68 +112,56 @@ BT::KeyValueVector GetDetections2DFromQrbYolo::metadata()
 
 BT::NodeStatus GetDetections2DFromQrbYolo::onStart()
 {
-  qrb_behaviors::detail::requireArmRuntime(
-    node_ ? node_->get_logger() : rclcpp::get_logger("qrb_behaviors"));
+  // Log the reason everywhere and surface it in the MoveIt Pro Desktop App.
+  const auto failWith =
+    [this](const std::string& error_message)
+    {
+      if (node_)
+      {
+        RCLCPP_ERROR(
+          node_->get_logger(),
+          "%s",
+          error_message.c_str());
+      }
+
+      spdlog::error(
+        "{}: {}",
+        name(),
+        error_message);
+
+      getBehaviorContext()->logger->publishFailureMessage(
+        name(),
+        error_message);
+
+      return BT::NodeStatus::FAILURE;
+    };
+
+#if !defined(__aarch64__)
+  // The QRB YOLO detector runs only on Qualcomm ARM64 devices.
+  // Fail this Behavior with a message instead of terminating the process,
+  // so the Simulator and other Behaviors keep running on x86.
+  return failWith(
+    "GetDetections2DFromQrbYolo requires the QRB YOLO detector "
+    "on a Qualcomm ARM64 device (for example IQ9); it is not supported "
+    "on this architecture.");
+#endif
 
   if (!node_)
   {
-    const std::string error_message =
-      "GetDetections2DFromQrbYolo cannot start because the ROS node is null";
-
-    spdlog::error(
-      "{}: {}",
-      name(),
-      error_message);
-
-    getBehaviorContext()->logger->publishFailureMessage(
-      name(),
-      error_message);
-
-    return BT::NodeStatus::FAILURE;
+    return failWith(
+      "GetDetections2DFromQrbYolo cannot start because the ROS node is null");
   }
 
   if (!image_pub_)
   {
-    const std::string error_message =
-      "GetDetections2DFromQrbYolo cannot start because the image publisher is null";
-
-    RCLCPP_ERROR(
-      node_->get_logger(),
-      "%s",
-      error_message.c_str());
-
-    spdlog::error(
-      "{}: {}",
-      name(),
-      error_message);
-
-    getBehaviorContext()->logger->publishFailureMessage(
-      name(),
-      error_message);
-
-    return BT::NodeStatus::FAILURE;
+    return failWith(
+      "GetDetections2DFromQrbYolo cannot start because the image publisher is null");
   }
 
   if (!result_sub_)
   {
-    const std::string error_message =
-      "GetDetections2DFromQrbYolo cannot start because the result subscription is null";
-
-    RCLCPP_ERROR(
-      node_->get_logger(),
-      "%s",
-      error_message.c_str());
-
-    spdlog::error(
-      "{}: {}",
-      name(),
-      error_message);
-
-    getBehaviorContext()->logger->publishFailureMessage(
-      name(),
-      error_message);
-
-    return BT::NodeStatus::FAILURE;
+    return failWith(
+      "GetDetections2DFromQrbYolo cannot start because the result subscription is null");
   }
 
   const auto image =
@@ -184,25 +169,9 @@ BT::NodeStatus GetDetections2DFromQrbYolo::onStart()
 
   if (!image)
   {
-    const std::string error_message =
+    return failWith(
       "GetDetections2DFromQrbYolo failed to read required input port 'image': " +
-      image.error();
-
-    RCLCPP_ERROR(
-      node_->get_logger(),
-      "%s",
-      error_message.c_str());
-
-    spdlog::error(
-      "{}: {}",
-      name(),
-      error_message);
-
-    getBehaviorContext()->logger->publishFailureMessage(
-      name(),
-      error_message);
-
-    return BT::NodeStatus::FAILURE;
+      image.error());
   }
 
   timeout_sec_ =
@@ -210,25 +179,9 @@ BT::NodeStatus GetDetections2DFromQrbYolo::onStart()
 
   if (timeout_sec_ <= 0.0)
   {
-    const std::string error_message =
+    return failWith(
       "GetDetections2DFromQrbYolo received an invalid timeout_sec value: " +
-      std::to_string(timeout_sec_);
-
-    RCLCPP_ERROR(
-      node_->get_logger(),
-      "%s",
-      error_message.c_str());
-
-    spdlog::error(
-      "{}: {}",
-      name(),
-      error_message);
-
-    getBehaviorContext()->logger->publishFailureMessage(
-      name(),
-      error_message);
-
-    return BT::NodeStatus::FAILURE;
+      std::to_string(timeout_sec_));
   }
 
   {
@@ -242,9 +195,11 @@ BT::NodeStatus GetDetections2DFromQrbYolo::onStart()
 
   RCLCPP_INFO(
     node_->get_logger(),
-    "GetDetections2DFromQrbYolo published one image. Waiting up to %.3f seconds "
-    "for the YOLO result",
-    timeout_sec_);
+    "GetDetections2DFromQrbYolo published one image to '%s'. Waiting up to %.3f "
+    "seconds for the YOLO result on '%s'",
+    image_pub_->get_topic_name(),
+    timeout_sec_,
+    result_sub_->get_topic_name());
 
   spdlog::info(
     "{}: published one image and started waiting for a YOLO result",
@@ -289,10 +244,18 @@ BT::NodeStatus GetDetections2DFromQrbYolo::onRunning()
     return BT::NodeStatus::RUNNING;
   }
 
+  const std::string image_topic =
+    image_pub_ ? image_pub_->get_topic_name() : "/image_raw";
+
+  const std::string result_topic =
+    result_sub_ ? result_sub_->get_topic_name() : "/yolo_detect_result";
+
   const std::string warning_message =
     "GetDetections2DFromQrbYolo timed out after " +
     std::to_string(timeout_sec_) +
-    " seconds while waiting for a YOLO detection result. "
+    " s waiting for a YOLO result on '" + result_topic +
+    "' (input image published to '" + image_topic +
+    "'). Check that the QRB YOLO detector is running and subscribed to that image topic. "
     "Returning FAILURE so the Behavior Tree can request the next camera frame.";
 
   RCLCPP_WARN(
@@ -385,4 +348,4 @@ void GetDetections2DFromQrbYolo::resultCallback(
   }
 }
 
-}  // namespace GetDetections2DFromQrbYolo
+}  // namespace get_detections_2d_from_qrb_yolo
