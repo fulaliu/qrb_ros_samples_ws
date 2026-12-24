@@ -53,6 +53,8 @@ and verifies `osnet.bin` exists. The diagnostic log is saved beside the DLC as `
 
 Follow the linked QRB ROS YOLOv8 documentation to obtain a model for the IQ-9075. Place both files at:
 
+https://github.com/qualcomm-qrb-ros/qrb_ros_tensor_process/tree/main/cv_tensor_process/yolo_v8_process
+
 ```text
 ~/user_ws/model/yolov8_detection_qcs9075.bin
 ~/user_ws/model/coco8.yaml
