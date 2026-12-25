@@ -12,14 +12,12 @@ From the configured workspace root, run:
 moveit_pro build user_workspace
 ```
 
-## Start scripts from container
+## Start scripts in MoveIt Pro Runtime
 
-```
-docker exec -it  moveit_pro-runtime-1 /bin/bash
+From a Runtime shell in your configured workspace, change to the package's scripts directory:
 
-#find the followme_setup.sh and go to the direcory
-
-cd /home/ubuntu/user_ws/src/qrb_followme/scripts/
+```bash
+cd <workspace>/src/qrb_followme/scripts
 ```
 
 ### 1. Prepare OSNet
@@ -56,8 +54,8 @@ Follow the linked QRB ROS YOLOv8 documentation to obtain a model for the IQ-9075
 https://github.com/qualcomm-qrb-ros/qrb_ros_tensor_process/tree/main/cv_tensor_process/yolo_v8_process
 
 ```text
-~/user_ws/model/yolov8_detection_qcs9075.bin
-~/user_ws/model/coco8.yaml
+<model-dir>/yolov8_detection_qcs9075.bin
+<model-dir>/coco8.yaml
 ```
 
 ### 3. Check and start the ROS pipeline
@@ -70,7 +68,7 @@ https://github.com/qualcomm-qrb-ros/qrb_ros_tensor_process/tree/main/cv_tensor_p
 
 The script launches three processes in the background, with logs under `~/followme_logs/`:
 
-1. `ros2 launch qrb_ros_people_reid qrb_sample_people_reid.launch.py reid_model_path:=/home/ubuntu/user_ws/model/osnet-qnn_dlc-float/osnet.bin`
+1. `ros2 launch qrb_ros_people_reid qrb_sample_people_reid.launch.py reid_model_path:=<path-to-osnet.bin>`
 2. `ros2 launch qrb_followme launch_qrb_ros_object_detect.py label_file:=./coco8.yaml  model:=./yolov8_detection_qcs9075.bin  score_thres:=0.4`
 3. `ros2 run qrb_followme_behaviors followme_people_controller --ros-args -p movement_speed:=0.3`
 
@@ -94,6 +92,6 @@ Stop the processes started by the script:
 
 ## Compatibility
 
-The detector and Re-ID inference remain separate ROS 2 processes. The Behavior Tree requires their configured topics/services, aligned RGB/depth geometry, and a base controller that accepts `TwistStamped`. The example currently uses a maximum linear speed of 0.45 m/s and an OSNet distance match threshold of 0.35.
+The detector and Re-ID inference remain separate ROS 2 processes. The Behavior Tree requires their configured topics/services, aligned RGB/depth geometry, and a base controller that accepts `TwistStamped`. The example currently uses a maximum linear speed of 0.8 m/s and an OSNet distance match threshold of 0.7.
 
 The simulated-person controller moves a MuJoCo free body and is only available in the Simulator; it is not a hardware controller.
