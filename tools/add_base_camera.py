@@ -1,16 +1,18 @@
-"""Add the base RGB camera and the Follow-Me camera to the QRB robot base mini MJCF.
+"""Add cameras to the QRB robot base mini MJCF.
 
-Usage: python3 -I add_base_camera.py <qrb_amr_nav_sim/description/qrb_robot_base_mini.xml> <out.xml>
+Usage:
+  python3 -I tools/add_base_camera.py <qrb_amr_nav_sim/description/qrb_robot_base_mini.xml> <out.xml>
+  python3 -I tools/add_base_camera.py --followme-camera <qrb_amr_nav_sim/description/qrb_robot_base_mini.xml> <out.xml>
 
-Base camera, from qrb_ros_sim_gazebo config/params/rgb_camera_params.yaml: 1280x720 and a horizontal FOV of
+The base camera is from qrb_ros_sim_gazebo config/params/rgb_camera_params.yaml: 1280x720 and a horizontal FOV of
 1.640609 rad, so a vertical FOV of 2 * atan(tan(1.640609 / 2) * 720 / 1280) = 62.1974 deg, on base_camera_link.
 MuJoCo cameras look along local -Z with +Y up and ROS links are +X forward, +Z up; the optical-frame site is
 ROS's +Z forward, +Y down. user="1" makes it RGB only; Qualcomm's sample runs with the depth camera off.
 
-followme_camera is the RGB-D camera used by the Follow-Me Objective (detection + aligned depth). It is
-generated here so that it survives regeneration of qrb_robot_base_mini.xml.
+The optional --followme-camera flag also inserts the Follow-Me RGB-D camera used by the Follow-Me Objective.
 """
 
+import argparse
 import sys
 import xml.etree.ElementTree as ET
 
@@ -28,8 +30,6 @@ BASE_CAMERA = {
     "site": dict(name="camera_optical_frame", xyaxes=OPTICAL_XYAXES, group="4"),
 }
 
-# TODO: copy the exact attributes from the hand-edited followme_camera currently in
-# qrb_robot_base_mini.xml (resolution, fovy, pos, user, site name, ...).
 FOLLOWME_CAMERA = {
     "camera": dict(
         name="followme_camera", mode="fixed", resolution="1280 720", fovy="62.1974",
@@ -52,14 +52,15 @@ def insert_camera(mount, spec):
     mount.insert(index, camera)
 
 
-def main(src, dst):
+def main(src, dst, followme_camera=False):
     tree = ET.parse(src)
     mount = tree.getroot().find(f".//body[@name='{MOUNT_BODY}']")
     if mount is None:
         sys.exit(f"error: body '{MOUNT_BODY}' not found in {src}")
 
     insert_camera(mount, BASE_CAMERA)
-    insert_camera(mount, FOLLOWME_CAMERA)
+    if followme_camera:
+        insert_camera(mount, FOLLOWME_CAMERA)
 
     ET.indent(tree)
     tree.write(dst, encoding="utf-8", xml_declaration=False)
@@ -67,6 +68,13 @@ def main(src, dst):
         f.write("\n")
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--followme-camera",
+        action="store_true",
+        help="also add the Follow-Me RGB-D camera",
+    )
+    parser.add_argument("src", help="input QRB robot base mini MJCF")
+    parser.add_argument("dst", help="output MJCF")
+    args = parser.parse_args()
+    main(args.src, args.dst, followme_camera=args.followme_camera)
