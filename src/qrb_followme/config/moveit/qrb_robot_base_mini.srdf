@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <robot name="qrb_robot_base_mini">
-    <!-- The state monitor tracks the base through Cartographer's map -> odom -> base_footprint TF, so the robot sits
-         where SLAM places it in the map Nav2 plans on. -->
+    <!-- World objects stay in odom while the state monitor tracks the base through the diff-drive controller's
+         odom -> base_footprint TF. -->
     <virtual_joint name="base_planar_joint" type="planar" parent_frame="odom" child_link="base_footprint"/>
     <group name="base">
         <joint name="wheel_left_joint"/>

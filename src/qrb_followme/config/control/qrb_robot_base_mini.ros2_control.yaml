@@ -26,9 +26,8 @@ platform_velocity_controller:
     left_wheel_radius_multiplier: 1.0
     right_wheel_radius_multiplier: 1.0
 
-    # Qualcomm's plugin published odometry at 50 Hz with no odom TF (enable_odom_tf defaults false): Cartographer
-    # (provide_odom_frame = true in config/cartographer/qrb_amr_mapping_2d.lua) publishes map -> odom ->
-    # base_footprint from this odometry and the scan, so the controller must not publish odom -> base_footprint.
+    # Qualcomm's plugin published odometry at 50 Hz with no odom TF (enable_odom_tf defaults false). Here the
+    # controller owns odom -> base_footprint, the only publisher of that edge.
     publish_rate: 50.0
     odom_frame_id: odom
     base_frame_id: base_footprint

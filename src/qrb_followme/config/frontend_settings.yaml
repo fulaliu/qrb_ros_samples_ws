@@ -1,4 +1,3 @@
-# The base's TF tree roots at map (MujocoSystem publishes mj_world -> map; Cartographer publishes map -> odom ->
-# base_footprint), not the 3D Visualizer's default world frame. Render relative to map so the base, the SLAM map,
-# and Nav2's plan are drawn in the same frame.
+# The base's TF tree roots at odom (diff_drive_controller publishes odom -> base_footprint; MujocoSystem publishes
+# mj_world -> odom), not the 3D Visualizer's default world frame. Render relative to odom so the base is visible.
 referenceFrame: odom

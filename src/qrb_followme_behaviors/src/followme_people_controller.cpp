@@ -262,7 +262,7 @@ private:
       return;
     }
 
-    if (command == "t") {
+    if (command == "reset") {
       handleResetCommand();
       return;
     }

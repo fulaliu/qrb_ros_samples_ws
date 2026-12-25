@@ -15,10 +15,9 @@
       <param name="mujoco_model_package">qrb_followme</param>
       <param name="mujoco_viewer">$(arg mujoco_viewer)</param>
       <param name="mujoco_keyframe">default</param>
-      <!-- Cartographer owns map -> odom -> base_footprint and robot_state_publisher the links below it.
-           MujocoSystem publishes mj_world -> map as identity, so simulator sites (scene camera) hang off the map
-           frame, which Cartographer starts at the spawn pose. -->
-      <param name="odom_frame">map</param>
+      <!-- diff_drive_controller owns odom -> base_footprint; robot_state_publisher owns the links below it.
+           MujocoSystem publishes mj_world -> odom so simulator sites (scene camera, followed person) attach to the same tree. -->
+      <param name="odom_frame">odom</param>
       <param name="publish_mj_world_tf">true</param>
       <param name="base_link_name">base_link</param>
       <!-- The casters are URDF continuous joints about a diagonal axis but MuJoCo ball joints (they roll freely);

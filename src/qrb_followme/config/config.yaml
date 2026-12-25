@@ -45,7 +45,7 @@ ros2_control:
   controllers_active_at_startup:
     - "joint_state_broadcaster"
     - "platform_velocity_controller"
-  # Nav2 and TeleoperateBase both publish TwistStamped on /cmd_vel; Nav2 and Cartographer read /odom.
+  # TeleoperateBase and the Follow-Me Objective publish TwistStamped on /cmd_vel; the controller publishes /odom.
   controller_shared_topics:
     /cmd_vel:
       - "/platform_velocity_controller/cmd_vel"
