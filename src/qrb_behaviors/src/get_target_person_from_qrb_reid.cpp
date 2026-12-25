@@ -111,7 +111,7 @@ BT::PortsList GetTargetPersonFromQrbReid::providedPorts()
 
     BT::InputPort<double>(
       kMatchThresholdPort,
-      0.35,
+      0.7,
       "Maximum distance accepted as a match"),
 
     BT::InputPort<double>(
